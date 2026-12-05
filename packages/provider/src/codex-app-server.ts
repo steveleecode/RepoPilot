@@ -231,6 +231,68 @@ export async function codexAccountHealth(binary = "codex"): Promise<ProviderHeal
   }
 }
 
+export async function preflightCodexModel(binary = "codex"): Promise<string> {
+  let session: Session | undefined;
+  try {
+    session = await newSession(binary);
+    const effective = z
+      .object({ config: z.object({ model: z.string().nullable().optional() }) })
+      .parse(await session.client.request("config/read", { cwd: session.cwd }));
+    const configuredModel = effective.config.model;
+    const entries: { id: string; model: string; isDefault: boolean }[] = [];
+    let cursor: string | null | undefined;
+    let selected: (typeof entries)[number] | undefined;
+    for (let page = 0; page < 100; page += 1) {
+      const catalog = z
+        .object({
+          data: z.array(
+            z.object({
+              id: z.string(),
+              model: z.string(),
+              isDefault: z.boolean()
+            })
+          ),
+          nextCursor: z.string().nullable().optional()
+        })
+        .parse(await session.client.request("model/list", cursor ? { cursor } : {}));
+      entries.push(...catalog.data);
+      selected = configuredModel
+        ? entries.find((entry) => entry.id === configuredModel || entry.model === configuredModel)
+        : entries.find((entry) => entry.isDefault);
+      if (selected || !catalog.nextCursor) break;
+      cursor = catalog.nextCursor;
+    }
+    if (!selected) {
+      const available = entries.map((entry) => entry.id).slice(0, 12);
+      const selection = configuredModel
+        ? `Configured model "${configuredModel}" is not available to this Codex account.`
+        : "Codex did not report an available default model.";
+      throw new Error(
+        `${selection} Run ` +
+          "`codex`, enter `/model`, and choose an available model. Then retry the RepoPilot run." +
+          (available.length ? ` Available models: ${available.join(", ")}.` : "")
+      );
+    }
+    return selected.id;
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      /not available to this Codex account|did not report an available default model/u.test(
+        error.message
+      )
+    ) {
+      throw error;
+    }
+    throw new Error(
+      `Could not verify Codex model availability before starting the run. Check that Codex is up to date and signed in, then run ` +
+        "`codex` and use `/model` to select an available model. Details: " +
+        (error instanceof Error ? error.message : "Codex preflight failed.")
+    );
+  } finally {
+    if (session) await closeSession(session);
+  }
+}
+
 type Session = { client: CodexAppServerClient; cwd: string };
 
 async function newSession(binary: string): Promise<Session> {

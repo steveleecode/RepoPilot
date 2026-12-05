@@ -19,10 +19,13 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@iarna/toml": "^2.2.5",
     "@repopilot/analyzer": "workspace:*",
     "@repopilot/orchestrator": "workspace:*",
     "@repopilot/policy": "workspace:*",
     "@repopilot/provider": "workspace:*",
-    "@repopilot/workflow": "workspace:*"
+    "@repopilot/workflow": "workspace:*",
+    "yaml": "^2.9.0",
+    "zod": "^4.4.3"
   }
 }

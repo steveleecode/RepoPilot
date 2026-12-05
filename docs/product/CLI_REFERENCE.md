@@ -49,6 +49,12 @@ GitHub CI workflow when a GitHub remote and supported checks are present. It pre
 files. In a non-interactive shell it uses default agents and reports how to configure the key later.
 See [Codex Multi-Agent Setup](#codex-multi-agent-setup) for agent selection and AI tailoring.
 
+For host-specific setup, use `setup --integration codex|claude|cursor|antigravity`.
+This installs RepoPilot guidance and a capability manifest without starting an agent. Use
+`repopilot capabilities` to discover supported commands and `repopilot doctor
+--integration <host>` to check the installed files. See [Agent integrations](../AGENT_INTEGRATION.md)
+for limits and host-specific details.
+
 ## Version
 
 ```bash
@@ -169,6 +175,36 @@ and `build` scripts) on pull requests and pushes to `main`. It never overwrites 
 changes remote GitHub settings. Review the generated Node version and commands, then enable branch
 protection or a ruleset requiring the `validate` job before merges. Until that remote rule is enabled,
 CI is advisory rather than a merge gate.
+
+## Native agent configurations
+
+RepoPilot can keep one set of agent definitions and generate native files for Codex and Google
+Antigravity:
+
+```bash
+repopilot agents status
+repopilot agents switch antigravity --dry-run
+repopilot agents switch antigravity
+repopilot agents sync --target all
+repopilot agents import --dry-run
+repopilot agents validate --target all
+```
+
+Definitions live in `agent-config/definitions/`; generated files are written under
+`.codex/agents/` and `.agents/agents/`. Switching only changes RepoPilot's preferred output
+target. It does not delete the other host's files, launch agents, change host permissions, or
+select a model for `repopilot run`. Use `--dry-run` to review proposed changes. Existing
+customized generated files and unsafe cross-host permission conversions are refused for manual
+review. See [Native agent configurations](../AGENT_CONFIGURATION.md) for the full file map and
+recovery rules.
+
+## Check Codex model access
+
+Before a Codex-backed run or resume, RepoPilot reads the effective model setting and checks it
+against the models available to the signed-in Codex account. If the selected model is unavailable,
+RepoPilot stops before creating a new run or continuing an existing one and prints recovery steps.
+Open Codex, enter `/model`, choose an available model, then retry. Add `--json` for structured
+errors suitable for scripts.
 
 ## Chat (Groq and Gemini)
 

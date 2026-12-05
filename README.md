@@ -2,9 +2,9 @@
 
 **Turn a scoped task into reviewed, verified changes—with an audit trail.**
 
-Set up Codex specialists, understand a repository from evidence, and move from a plan to reviewed
-changes in an isolated worktree. RepoPilot brings policy, checks, and recoverable run history to your
-terminal so each project can follow the same process.
+Set up assistant integrations and native Codex or Antigravity agents, understand a repository from
+evidence, and move from a plan to reviewed changes in an isolated worktree. RepoPilot brings policy,
+checks, and recoverable run history to your terminal so each project can follow the same process.
 
 **[Try now with `npm`](https://npmx.dev/package/repilot)**
 
@@ -110,6 +110,9 @@ Use `repopilot help setup` or `repopilot help workflow` for focused help.
 | Capability                  | What it gives you                                                                                                                                                                                         |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Repository evidence**     | Bounded metadata analysis with evidence for detected facts, including TypeScript, JavaScript, Python, Rust, and Go signals. Detection does not imply support for every language's build tooling.          |
+| **Assistant integrations**  | Discover supported workflows and install RepoPilot guidance for Codex, Claude Code, Cursor, and Antigravity.                                                                                              |
+| **Native agent setup**      | Maintain shared role definitions and generate compatible Codex or Antigravity agent files, with preview and validation before applying configuration.                                                     |
+| **Codex model preflight**   | Check the configured model against the signed-in account's available models before a Codex run starts; get recovery steps if it is unavailable.                                                           |
 | **Codex specialist setup**  | Select researcher, developer, tester, reviewer, security, and optional specialist roles. Generate agent configuration and an eight-stage task prompt.                                                     |
 | **Terminal discovery**      | Real zsh completion with command descriptions, flags, value suggestions, and optional automatic menus.                                                                                                    |
 | **Supervised development**  | Codex or Ollama planning, bounded proposals, isolated-worktree apply, explicit validation, repair limits, and independent review. The supervised runner currently accepts one scoped implementation task. |
@@ -119,7 +122,13 @@ Use `repopilot help setup` or `repopilot help workflow` for focused help.
 
 Repeated setup and ad hoc handoffs make AI coding difficult to review. RepoPilot records the workflow
 and its evidence, keeps proposals separate from applied files, and makes validation and delivery
-explicit. Specialist setup supplies instructions for Codex; it does not itself launch a parallel agent team.
+explicit. Generated host instructions and agent files configure assistants; they do not themselves
+launch a parallel agent team.
+
+Discover the installed commands with `repopilot capabilities`. Manage shared native agent
+definitions with `repopilot agents status` and preview changes with
+`repopilot agents switch antigravity --dry-run`. See the [agent integration guide](docs/AGENT_INTEGRATION.md)
+and [native agent configuration guide](docs/AGENT_CONFIGURATION.md).
 
 ## How it works
 

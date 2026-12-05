@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   CodexAppServerTransport,
   codexAccountHealth,
+  preflightCodexModel,
   runCodexStructuredTurn
 } from "../src/codex-app-server.js";
 
@@ -26,6 +27,26 @@ describe("Codex App Server transport", () => {
         fixture.binary
       );
       expect(result).toEqual({ summary: "Done", tasks: [], risks: [], questions: [] });
+    } finally {
+      await rm(fixture.root, { recursive: true, force: true });
+    }
+  });
+
+  it("checks the effective model against the account catalog before a run", async () => {
+    const fixture = await fakeServer();
+    try {
+      await expect(preflightCodexModel(fixture.binary)).resolves.toBe("gpt-supported");
+    } finally {
+      await rm(fixture.root, { recursive: true, force: true });
+    }
+  });
+
+  it("explains how to recover when the configured model is not in the account catalog", async () => {
+    const fixture = await fakeServer("gpt-unavailable");
+    try {
+      await expect(preflightCodexModel(fixture.binary)).rejects.toThrow(
+        'Configured model "gpt-unavailable" is not available to this Codex account'
+      );
     } finally {
       await rm(fixture.root, { recursive: true, force: true });
     }
@@ -62,7 +83,9 @@ describe("Codex App Server transport", () => {
   });
 });
 
-async function fakeServer(): Promise<{ root: string; binary: string }> {
+async function fakeServer(
+  configuredModel: string | null = null
+): Promise<{ root: string; binary: string }> {
   const root = await mkdtemp(path.join(tmpdir(), "repopilot-codex-test-"));
   const binary = path.join(root, "codex-fake");
   await writeFile(
@@ -71,11 +94,14 @@ async function fakeServer(): Promise<{ root: string; binary: string }> {
 const readline = require("node:readline");
 const output = (value) => process.stdout.write(JSON.stringify(value) + "\n");
 const plan = { summary: "Done", tasks: [], risks: [], questions: [] };
+const configuredModel = ${JSON.stringify(configuredModel)};
 readline.createInterface({ input: process.stdin }).on("line", (line) => {
   const message = JSON.parse(line);
   if (message.id === undefined) return;
   if (message.method === "initialize") output({ id: message.id, result: {} });
   else if (message.method === "account/read") output({ id: message.id, result: { account: { type: "chatgpt" }, requiresOpenaiAuth: true } });
+  else if (message.method === "config/read") output({ id: message.id, result: { config: { model: configuredModel } } });
+  else if (message.method === "model/list") output({ id: message.id, result: { data: [{ id: "gpt-supported", model: "gpt-supported", isDefault: true }] } });
   else if (message.method === "thread/start" || message.method === "thread/resume") output({ id: message.id, result: { thread: { id: "thr_test" } } });
   else if (message.method === "turn/start") {
     output({ id: message.id, result: { turn: { id: "turn_test" } } });

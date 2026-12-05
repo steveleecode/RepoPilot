@@ -16,6 +16,12 @@ npm install -g repilot
 repopilot --license
 ```
 
+RepoPilot supports Codex, Claude Code, Cursor, and Antigravity integration guidance, plus shared
+native agent configuration for Codex and Antigravity. Run `repopilot capabilities` to discover
+what the installed CLI supports. Before Codex-backed work, RepoPilot checks that the configured
+model is available to the signed-in account and shows recovery steps when it is not. These checks
+do not start agents or bypass host, repository, or approval settings.
+
 RepoPilot is proprietary software with publicly visible source. Read the EULA before use. Only if
 you agree to **EULA v1.0**, explicitly accept it in your shell:
 

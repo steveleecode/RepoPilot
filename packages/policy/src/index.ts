@@ -96,7 +96,11 @@ export const executionPolicySchema = z.object({
 
 export const repoPilotConfigSchema = z.object({
   version: z.literal(1),
-  execution: executionPolicySchema
+  execution: executionPolicySchema,
+  agents: z
+    .object({ target: z.enum(["codex", "antigravity"]) })
+    .strict()
+    .optional()
 });
 
 export type Autonomy = z.infer<typeof autonomySchema>;
