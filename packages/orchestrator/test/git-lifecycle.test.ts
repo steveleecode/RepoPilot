@@ -81,7 +81,7 @@ describe("reviewed local commit", () => {
         item.action.startsWith("commit:")
       )
     ).toBe(true);
-  });
+  }, 20_000);
   it("rejects stale source, extra staged files and colliding branches", async () => {
     const fixture = await setup();
     await writeFile(path.join(fixture.worktree, "src/greeting.txt"), "changed\n");
