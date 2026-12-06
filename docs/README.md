@@ -6,6 +6,8 @@
 
 - [Getting started](../README.md#getting-started): build from source and scan your first repository.
 - [CLI reference](product/CLI_REFERENCE.md): setup, completion, chat, providers, development, and recovery.
+- [Agent integrations](AGENT_INTEGRATION.md): discover RepoPilot capabilities and install host guidance.
+- [Native agent configurations](AGENT_CONFIGURATION.md): share and validate Codex and Antigravity agent definitions.
 - [Execution policy](product/EXECUTION_POLICY.md): deterministic permissions and approval requirements.
 - [v0.3.0 release notes](releases/v0.3.0.md): installation, upgrade, uninstall, and preview limits.
 - [Feature roadmap](product/FEATURE_ROADMAP.md): current progress and future work.

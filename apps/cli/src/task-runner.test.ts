@@ -421,6 +421,8 @@ readline.createInterface({input: process.stdin}).on("line", (line) => {
   if (msg.id === undefined) return;
   if (msg.method === "initialize") output({id: msg.id, result: {}});
   else if (msg.method === "account/read") output({id: msg.id, result: {account: {type: "test"}}});
+  else if (msg.method === "config/read") output({id: msg.id, result: {config: {model: null}}});
+  else if (msg.method === "model/list") output({id: msg.id, result: {data: [{id: "test-model", model: "test-model", isDefault: true}]}});
   else if (msg.method === "thread/start" || msg.method === "thread/resume") output({id: msg.id, result: {thread: {id: threadId}}});
   else if (msg.method === "turn/start") {
     const props = msg.params.outputSchema.properties;

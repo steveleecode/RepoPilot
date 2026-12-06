@@ -18,7 +18,8 @@ GitHub Actions. npm trusted publisher `6000f4db-2e0a-411b-92ea-30d83576cac7` bin
 The [manual feature-branch dry run](https://github.com/steveleecode/RepoPilot/actions/runs/41894747201)
 passed on Linux and macOS with version override `0.3.1`, including full checks, archive smoke tests,
 and artifact upload. The publish job was skipped as requested. No new npm version was published
-while setting up the action. Live OIDC publication remains to be exercised on the next authorized release.
+while setting up the action. Live OIDC publication and post-upload registry/README verification passed for
+[repilot@0.3.1](https://github.com/steveleecode/RepoPilot/actions/runs/41897681399).
 
 ## One-time setup
 
@@ -63,17 +64,17 @@ For example, after the workflow is registered:
 
 ```bash
 gh workflow run publish-npm.yml --repo steveleecode/RepoPilot \
-  --ref codex/proprietary-eula -f version=0.3.1 -f tag=latest -f publish=false
+  --ref codex/proprietary-eula -f version=0.3.2 -f tag=latest -f publish=false
 ```
 
 ## Publish
 
-Choose a version not already present on npm. `0.3.0` is already published and cannot be overwritten.
-For example:
+Choose a new version not already present on npm. Published versions are immutable. For example,
+use `0.3.2` only if it is still available when you release; otherwise choose the next version:
 
 ```bash
 gh workflow run publish-npm.yml --repo steveleecode/RepoPilot \
-  --ref codex/proprietary-eula -f version=0.3.1 -f tag=latest -f publish=true
+  --ref codex/proprietary-eula -f version=0.3.2 -f tag=latest -f publish=true
 ```
 
 The workflow temporarily sets the root and CLI versions in its disposable checkout, then validates
@@ -85,6 +86,29 @@ Stable releases can use `latest`; prereleases such as `0.4.0-rc.1` must use `nex
 serialized, checks archive identity/checksum and version availability, and refuses to overwrite any
 existing npm version. Failed or ambiguous uploads must be inspected before retrying; do not blindly
 rerun with another version just to bypass a failure.
+
+## Publish an updated CLI listing
+
+The npm page is generated from the root `README.md` in the selected Git commit. Update that file
+with user-facing features and install instructions; keep `docs/product/NPM_README.md` and the CLI
+reference aligned for fuller guidance. Then:
+
+1. Run `pnpm check` and `pnpm release:build` locally, and review the packaged README and archive.
+2. Choose a new, unpublished semver version. Update `version` in both `package.json` and
+   `apps/cli/package.json` in a reviewed commit when you want the source manifests to reflect it.
+   They must remain equal. The release workflow can also set a temporary version in its runner.
+3. Push the reviewed commit to an allowed release branch and open **Actions → Publish repilot to
+   npm → Run workflow**. Select that branch, enter the new version, choose `latest` for a stable
+   release or `next` for a prerelease, and leave **Publish** unchecked for a dry run.
+4. Review the Linux and macOS validation results and packaged README artifact. If they pass, run the
+   workflow again with the same branch and version, select the matching distribution tag, and check
+   **Publish**. The npm environment may require its configured reviewer.
+5. Wait for the workflow to confirm that the version and tag are visible on npm and the published
+   archive integrity matches the validated artifact. Then inspect
+   `https://www.npmjs.com/package/repilot` and install that exact version in a clean environment.
+
+An npm publication is separate from pushing source to GitHub. A source push alone does not change
+the npm page; only a successful workflow publication updates the package listing and README.
 
 After npm accepts the upload, the job waits for both the exact version and selected distribution tag
 to be publicly readable and checks that their SHA-512 integrity matches the validated tarball. An

@@ -1,6 +1,8 @@
 import { codexAgentRoles } from "./codex-setup.js";
 
 export const completionCommands = [
+  ["agents", "Import, switch, sync and validate native agent configurations"],
+  ["capabilities", "Discover installed agent capabilities as JSON"],
   ["setup", "Configure policy and specialist agents"],
   ["doctor", "Check the local development environment"],
   ["init", "Initialize repository policy"],
@@ -30,6 +32,17 @@ export const completionCommands = [
 ] as const;
 
 const choices: Record<string, readonly (readonly [string, string])[]> = {
+  agents: [
+    ["switch", "Select a native agent target"],
+    ["sync", "Generate both targets"],
+    ["import", "Import native definitions"],
+    ["status", "Show current configuration"],
+    ["validate", "Check compatibility"]
+  ],
+  "agents switch": [
+    ["codex", "Generate Codex TOML"],
+    ["antigravity", "Generate Antigravity Markdown"]
+  ],
   help: [
     ["setup", "Project setup"],
     ["workflow", "Development workflow"],
@@ -93,8 +106,20 @@ const delivery = [
   "--message[Explicit conventional commit message]:message:",
   "--message-provider[Model drafting the commit message]:message-provider:->message_provider"
 ];
+const integrationFlag =
+  "--integration[Assistant integration]:integration:(codex claude cursor antigravity)";
 const flagCatalog: Record<string, string[]> = {
+  "agents switch": ["--dry-run[Preview without writing]"],
+  "agents import": ["--dry-run[Preview without writing]"],
+  "agents sync": [
+    "--dry-run[Preview without writing]",
+    "--target[Output target]:target:(codex antigravity all)"
+  ],
+  "agents validate": ["--target[Check target]:target:(codex antigravity all)"],
+  capabilities: [integrationFlag],
+  doctor: [integrationFlag],
   setup: [
+    integrationFlag,
     ...setup,
     "--skip-groq[Skip optional Groq key setup]",
     "--skip-gemini[Legacy alias for --skip-groq]"
@@ -189,7 +214,7 @@ _repopilot() {
   if [[ $words[2] == providers && ( $words[3] == codex || $words[3] == configure ) ]]; then
     command_path+=" $words[3]"
     (( CURRENT > 4 )) && command_path+=" $words[4]"
-  elif [[ $words[2] == (codex|config|runs|policy|completion) ]] && (( CURRENT > 3 )); then
+  elif [[ $words[2] == (agents|codex|config|runs|policy|completion) ]] && (( CURRENT > 3 )); then
     command_path+=" $words[3]"
   fi
   case $command_path in

@@ -71,6 +71,18 @@ checks. It does not modify remote branch protection. Gemini keys remain in an ig
 project `.repopilot/.env`; agent tailoring receives selected default TOML templates and an optional
 description, not repository source. Existing agent and policy files are preserved.
 
+The CLI also reports a versioned capability manifest and can install RepoPilot guidance for Codex,
+Claude Code, Cursor, and Antigravity. Integration doctor checks those local files without claiming
+that a host loaded or executed them. Shared native definitions can be imported, previewed, switched,
+synced, and validated for Codex and Antigravity; unsafe permission conversions require manual
+reconciliation. See [agent integration](../AGENT_INTEGRATION.md) and
+[native agent configuration](../AGENT_CONFIGURATION.md).
+
+Codex-backed runs and resumes first read the effective Codex model and compare it with the current
+account model catalog. An unavailable selection stops before run creation or resumption and gives
+the user steps to select a model in Codex. This does not hardcode model names or discover models
+through an external API.
+
 ## Workflow State
 
 `packages/workflow` provides versioned schemas and an append-only JSONL event journal for runs, tasks,

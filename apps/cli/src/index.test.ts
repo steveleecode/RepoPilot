@@ -293,7 +293,9 @@ describe("RepoPilot CLI", () => {
     expect(await readFile(path.join(cwd, ".codex/config.toml"), "utf8")).toBe(
       "[agents]\nenabled = false\n"
     );
-    expect(await readFile(path.join(cwd, "AGENTS.md"), "utf8")).toBe("# Existing project rules\n");
+    const guide = await readFile(path.join(cwd, "AGENTS.md"), "utf8");
+    expect(guide.startsWith("# Existing project rules\n")).toBe(true);
+    expect(guide.match(/<!-- repopilot:capabilities:start -->/g)).toHaveLength(1);
   });
 
   it("refuses to write Codex setup through a symlinked directory", async () => {

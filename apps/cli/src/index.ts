@@ -1,9 +1,17 @@
 #!/usr/bin/env node
+import { handleAgentsCommand, agentsHelp } from "./agents/command.js";
+import { manageAgents, selectedAgentTarget } from "./agents/manager.js";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import {
+  capabilityManifest,
+  parseIntegration,
+  installIntegration,
+  checkIntegration
+} from "./capabilities.js";
 import { zshCompletion } from "./completion.js";
 import { setupCompletionInTerminal } from "./completion-install.js";
 import { createInterface } from "node:readline/promises";
@@ -47,7 +55,7 @@ import {
   type ProviderInspection
 } from "@repopilot/provider";
 import { generateCommitMessage } from "./commit-message.js";
-import { CodexAppServerTransport } from "@repopilot/provider/codex-app-server";
+import { CodexAppServerTransport, preflightCodexModel } from "@repopilot/provider/codex-app-server";
 import {
   loadModelConfig,
   modelConfigPath,
@@ -168,6 +176,10 @@ Usage:
   repopilot --help
   repopilot help [setup|workflow|providers|policy]
   repopilot setup [--repo path] [--agents id,id] [--description text] [--ai] [--yes]
+  repopilot capabilities [--integration codex|claude|cursor|antigravity] [--json]
+  repopilot setup --integration codex|claude|cursor|antigravity [--repo path] [--json]
+  repopilot doctor --integration codex|claude|cursor|antigravity [--repo path] [--json]
+  repilot agents <switch|sync|import|validate|status> [--repo path] [--json]
   repopilot version [--json]
   repopilot completion zsh [--auto-menu]
   repopilot completion install zsh
@@ -238,6 +250,8 @@ Commands:
 
 Global command options:
   --repo <path>       Target repository. Defaults to the current directory.
+${agentsHelp}
+
   --json              Emit machine-readable JSON.
   -h, --help          Show help.`;
 
@@ -271,6 +285,29 @@ export async function runCli(
         );
       return textResult(helpTopics[topic]);
     }
+    if (command === "agents") return await handleAgentsCommand(commandArgs, cwd);
+    if (
+      command === "setup" &&
+      !commandArgs.includes("--help") &&
+      !commandArgs.includes("-h") &&
+      !commandArgs.some((arg) => arg.startsWith("--integration"))
+    ) {
+      const parsed = parseArgs({
+        args: commandArgs,
+        strict: false,
+        options: { repo: { type: "string" } }
+      });
+      const target = await selectedAgentTarget(
+        resolveRepository(stringOption(parsed.values.repo, "--repo"), cwd)
+      );
+      if (target) return await handleAgentsCommand(["switch", target, ...commandArgs], cwd);
+    }
+    if (
+      command === "capabilities" ||
+      (command === "setup" &&
+        commandArgs.some((arg) => arg === "--integration" || arg.startsWith("--integration=")))
+    )
+      return await handleIntegrationCommand(command, commandArgs, cwd);
     if (command === "setup")
       return await handleConfigCommand(["setup", ...commandArgs], cwd, runtime);
     if (command === "version") return handleVersionCommand(commandArgs);
@@ -324,7 +361,7 @@ export async function runCli(
         throw new CliUsageError("Usage: repopilot completion zsh [--auto-menu]");
       return textResult(zshCompletion(values["auto-menu"] ?? false));
     }
-    if (command === "doctor") return handleDoctorCommand(commandArgs, cwd);
+    if (command === "doctor") return await handleDoctorCommand(commandArgs, cwd);
     if (command === "init") return await handlePolicyCommand(["init", ...commandArgs], cwd);
     if (command === "scan") return await handleScanCommand(commandArgs, cwd);
     if (command === "providers") return await handleProvidersCommand(commandArgs, cwd, runtime);
@@ -425,6 +462,7 @@ async function runCodexSetup(
     }
   }
   const result = await generateCodexSetup(repositoryRoot, { agents, ...(focus ? { focus } : {}) });
+  await installIntegration(repositoryRoot, cliVersion, "codex");
   return { ...result, agents, aiTailored: Boolean(focus) };
 }
 
@@ -477,6 +515,10 @@ async function handleConfigCommand(
       : textResult(
           `RepoPilot configuration\nPolicy: ${report.policyConfigured ? "configured" : "missing"}\nCodex agents: ${report.codexConfigured ? "configured" : "missing"}\nChat default: Groq\nGroq key: ${report.groqConfigured ? "configured" : "missing"}\nGemini key: ${report.geminiConfigured ? "configured" : "missing"}`
         );
+  }
+  if (subcommand === "setup") {
+    const target = await selectedAgentTarget(repositoryRoot);
+    if (target) return await handleAgentsCommand(["switch", target, ...args.slice(1)], cwd);
   }
   if (values.json) throw new CliUsageError("Interactive configuration does not support --json.");
   if (subcommand === "gemini" || subcommand === "groq") {
@@ -856,17 +898,89 @@ function handleVersionCommand(args: string[]): CliResult {
     : textResult(cliVersion);
 }
 
-function handleDoctorCommand(args: string[], cwd: string): CliResult {
+async function handleIntegrationCommand(
+  command: string,
+  args: string[],
+  cwd: string
+): Promise<CliResult> {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
     strict: true,
-    options: commonOptions()
+    options: { ...commonOptions(), integration: { type: "string" }, agents: { type: "string" } }
+  });
+  if (values.help) return textResult(helpText);
+  requireNoPositionals(
+    positionals,
+    `repopilot ${command} [--integration codex|claude|cursor|antigravity] [--repo path] [--json]`
+  );
+  const integration = parseIntegration(
+    values.integration ??
+      (command === "capabilities"
+        ? await selectedAgentTarget(resolveRepository(stringOption(values.repo, "--repo"), cwd))
+        : undefined)
+  );
+  if (command === "capabilities") {
+    if (values.agents) throw new CliUsageError("--agents is only valid with setup.");
+    return jsonResult(cliExitCode.success, capabilityManifest(cliVersion, integration));
+  }
+  const repositoryRoot = resolveRepository(stringOption(values.repo, "--repo"), cwd);
+  if (integration === "antigravity") {
+    if (values.agents !== undefined)
+      throw new CliUsageError(
+        "Edit agent-config/definitions to select imported roles; --agents is not supported for Antigravity."
+      );
+    return await handleAgentsCommand(
+      ["switch", "antigravity", "--repo", repositoryRoot, ...(values.json ? ["--json"] : [])],
+      cwd
+    );
+  }
+  if (integration !== "codex" && values.agents)
+    throw new CliUsageError("--agents is only supported for Codex setup.");
+  const agents =
+    values.agents === undefined ? undefined : selectedAgentIds(values.agents.split(","));
+  // The installer validates managed destinations and markers before writing.
+  const files = await installIntegration(repositoryRoot, cliVersion, integration);
+  if (!existsSync(path.join(repositoryRoot, repoPilotConfigPath)))
+    await writeRepositoryConfig(repositoryRoot, defaultConfig("balanced"));
+  if (integration === "codex")
+    await generateCodexSetup(repositoryRoot, { ...(agents ? { agents } : {}) });
+  return values.json
+    ? jsonResult(cliExitCode.success, { ok: true, command, integration, files })
+    : textResult(
+        `RepoPilot ${integration} integration installed: ${files.join(", ")}. No agents were run.`
+      );
+}
+
+async function handleDoctorCommand(args: string[], cwd: string): Promise<CliResult> {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    strict: true,
+    options: { ...commonOptions(), integration: { type: "string" } }
   });
   requireNoPositionals(positionals, "repopilot doctor [--repo path] [--json]");
   if (values.help) return textResult(helpText);
   const repositoryRoot = resolveRepository(stringOption(values.repo, "--repo"), cwd);
   const report = createDoctorReport(repositoryRoot);
+  if (values.integration !== undefined) {
+    const integration = parseIntegration(values.integration);
+    if (integration === "antigravity") {
+      const agents = await manageAgents(repositoryRoot, "validate", { target: "antigravity" });
+      report.checks.push({
+        label: "Antigravity agents",
+        ok:
+          agents.errors.length === 0 &&
+          !agents.warnings.some((warning) => warning.startsWith("Not installed:")),
+        required: true,
+        value: [...agents.errors, ...agents.warnings, "Host execution remains unverified."].join(
+          "; "
+        )
+      });
+    } else report.checks.push(...(await checkIntegration(repositoryRoot, cliVersion, integration)));
+    if (report.checks.some((check) => check.required && !check.ok))
+      report.exitCode = cliExitCode.environmentError;
+  }
   return values.json
     ? jsonResult(report.exitCode, {
         ok: report.exitCode === cliExitCode.success,
@@ -1198,6 +1312,10 @@ async function handleRunCommand(
       );
     const objective = positionals.join(" ").trim();
     if (!objective) throw new CliUsageError("Run objective is required.");
+    if (providerId === "codex" && !runtime.codexTransport) {
+      if (!values.json) process.stderr.write("RepoPilot: Checking Codex model availability\n");
+      await preflightCodexModel();
+    }
     const store = new WorkflowStore(repositoryRoot);
     const created = await store.createRun({ objective, provider: providerId });
     if (values.develop) {
@@ -1389,6 +1507,10 @@ async function handleResumeCommand(
       throw new CliUsageError(
         "No unfinished development task found. Supply a run ID or start run --develop."
       );
+    if (!runtime.codexTransport && (await store.loadRun(runId)).provider === "codex") {
+      if (!values.json) process.stderr.write("RepoPilot: Checking Codex model availability\n");
+      await preflightCodexModel();
+    }
     const policy = resolvePolicy({
       repositoryConfig: await loadRepositoryConfig(repositoryRoot)
     }).execution;
